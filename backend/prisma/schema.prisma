@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum RoleType {
+  BUSINESS
+  INFLUENCER
+  CLUB
+}
+
+enum MatchStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id                   String   @id @default(uuid())
+  email                String   @unique
+  passwordHash         String
+  name                 String?
+  businessName         String?
+  phone                String?
+  city                 String?
+  profilePicUrl        String?
+  activeRole           String   @default("BUSINESS")
+  isDeleted            Boolean  @default(false)
+  passwordResetToken   String?
+  passwordResetExpires DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  profile              Profile?
+  socialConnections    SocialConnection[]
+  posts                Post[]
+  sentMatches          MarketplaceMatch[] @relation("MatchSender")
+  receivedMatches      MarketplaceMatch[] @relation("MatchReceiver")
+}
+
+model Profile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id])
+  
+  // AI Business Context & Profile Fields
+  fullName            String?
+  businessName        String?
+  city                String?
+  phone               String?
+  businessCategory    String?
+  defaultCta          String?
+  preferredHashtags   String?
+  profileImageUrl     String?
+  updatedAt           DateTime @updatedAt @default(now())
+  
+  // Legacy / Other Fields
+  category            String?
+  gstin               String?
+  whatsappNumber      String?
+  niche               String?
+  primaryPlatform     String?
+  verifiedEngagement  Float?
+  avgViews            Int?
+  liveMediaKitUrl     String?
+  clubName            String?
+  eventType           String?
+  venueLocation       String?
+  activeBudget        Float?
+}
+
+model SocialConnection {
+  id                    String    @id @default(uuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider              String    // INSTAGRAM, FACEBOOK, YOUTUBE, WHATSAPP
+  platformUserId        String?
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  expiresAt             DateTime?
+  scopes                String?
+  status                String    @default("DISCONNECTED") // CONNECTED, DISCONNECTED, ERROR
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model MarketplaceMatch {
+  id              String      @id @default(uuid())
+  senderId        String
+  sender          User        @relation("MatchSender", fields: [senderId], references: [id])
+  receiverId      String
+  receiver        User        @relation("MatchReceiver", fields: [receiverId], references: [id])
+  status          MatchStatus @default(PENDING)
+  campaignDetails String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Post {
+  id                 String   @id @default(uuid())
+  caption            String
+  role               String
+  businessName       String?
+  city               String?
+  isAiGenerated      Boolean  @default(false)
+  postedToInstagram  Boolean  @default(false)
+  postedToFacebook   Boolean  @default(false)
+  postedToWhatsApp   Boolean  @default(false)
+  postImageUrl       String?
+  createdAt          DateTime @default(now())
+
+  userId             String?
+  user               User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  comments           Comment[]
+  reactions          PostReaction[]
+  savedBy            SavedPost[]
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  userName  String?
+  text      String
+  createdAt DateTime @default(now())
+}
+
+model PostReaction {
+  id        String   @id @default(uuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  type      String   @default("like")
+  createdAt DateTime @default(now())
+}
+
+model SavedPost {
+  id        String   @id @default(uuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model MediaAsset {
+  id                 String   @id @default(uuid())
+  userId             String
+  postId             String?
+  url                String
+  fileName           String
+  mimeType           String
+  size               Int
+  createdAt          DateTime @default(now())
+}
+
+model DistributionLog {
+  id              String   @id @default(uuid())
+  userId          String
+  postId          String
+  provider        String   // INSTAGRAM, FACEBOOK, YOUTUBE, WHATSAPP
+  status          String   // QUEUED, SENT, FAILED, MOCK_SENT
+  payloadSummary  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
